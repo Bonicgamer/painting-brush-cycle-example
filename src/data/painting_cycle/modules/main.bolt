@@ -1,0 +1,99 @@
+import json
+
+painting_map = dict()
+
+size_to_painting = dict()
+
+j = json.loads((ctx.directory / "mcdata/placeable.json").read_text())
+
+for painting in j["values"]:
+    painting_json = json.loads((ctx.directory / "mcdata/painting_variant" / (painting.removeprefix("minecraft:") + ".json")).read_text())
+    height = painting_json.height
+    width = painting_json.width
+    key = f"{width}x{height}"
+
+    painting_map[painting] = key
+
+    if size_to_painting.get(key) == None:
+        size_to_painting[key] = list()
+    size_to_painting[key].append(painting)
+
+function painting_cycle:get_brush:
+    give @s brush[minecraft:consumable={consume_seconds:12,animation:brush}]
+
+function painting_cycle:run:
+    advancement revoke @s only painting_cycle:use_brush
+
+    execute as @a positioned as @s rotated as @s anchored eyes positioned ^ ^ ^ run function #bs.raycast:run {with:{entities:"is_painting",on_targeted_entity:"function painting_cycle:hit",max_distance:3}}
+
+function painting_cycle:tick:
+    execute as @e[type=minecraft:painting,tag=!is_painting]:
+        tag @s add is_painting
+        for key, val in painting_map.items():
+            if data entity @s {variant:key}:
+                t = "painting_" + val
+                tag @s add t
+
+function painting_cycle:load:
+    scoreboard objectives add painting_cycle dummy
+
+def do_cycle(size):
+    variants = size_to_painting[size]
+    scoreboard players add @s painting_cycle 1
+    scoreboard players set $in painting_cycle len(variants)
+    scoreboard players operation @s painting_cycle %= $in painting_cycle
+    for variant_i in range(len(variants)):
+        if score @s painting_cycle matches variant_i:
+            data modify entity @s variant set value variants[variant_i]
+
+function painting_cycle:hit:
+    for key in size_to_painting:
+        new_key = "painting_" + key
+        execute if entity @s[tag=new_key]:
+            def part(x, y, z):
+                particle minecraft:flame ^ ^ ^0.1 x y z 0 20 normal
+
+            wh = key.split("x")
+
+            width = int(wh[0]) / 5
+            h = int(wh[1]) / 5
+
+            if data entity @s {facing:0b}:
+                part(width, h ,0)
+            if data entity @s {facing:1b}:
+                part(0, h ,width)
+            if data entity @s {facing:2b}:
+                part(width, h ,0)
+            if data entity @s {facing:3b}:
+                part(0, h ,width)
+
+            do_cycle(key)
+
+
+append function_tag minecraft:tick {
+    "values": [
+        "painting_cycle:tick"
+    ]
+}
+
+append function_tag minecraft:load {
+    "values": [
+        "painting_cycle:load"
+    ]
+}
+
+advancement painting_cycle:use_brush {
+	"criteria": {
+		"requirement": {
+			"trigger": "minecraft:using_item",
+			"conditions": {
+				"item": {
+                    "items": "minecraft:brush"
+                }
+			}
+		}
+	},
+	"rewards": {
+		"function": "painting_cycle:run"
+	}
+}

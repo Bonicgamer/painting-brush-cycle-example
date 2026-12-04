@@ -1,0 +1,22 @@
+{
+    "name": "Painting Cycle",
+    "description": "Cycle paintings using a brush",
+
+    "require": [
+        "bolt"
+    ],
+    "data_pack": {
+        "load": ["src"]
+    },
+    "pipeline": [
+        "mecha"
+    ],
+
+    "meta": {
+        "bolt": {
+            "entrypoint": ["painting_cycle:main"]
+        }
+    },
+
+    "output": "build"
+}
